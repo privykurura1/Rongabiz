@@ -1,0 +1,173 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function activeUser() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && profile().active == true;
+    }
+
+    function sameBusiness(businessId) {
+      return activeUser() && profile().businessId == businessId;
+    }
+
+    function ownerOf(businessId) {
+      return sameBusiness(businessId)
+        && profile().role == 'owner';
+    }
+
+    function managerOf(businessId) {
+      return sameBusiness(businessId)
+        && (profile().role == 'owner' || profile().role == 'manager');
+    }
+
+    function assignedToShop(businessId, shopId) {
+      return sameBusiness(businessId)
+        && (
+          profile().role == 'owner'
+          || shopId in profile().shopIds
+        );
+    }
+
+    match /users/{userId} {
+      // Users can read their own profile so inactive workers can see that
+      // their account has been disabled.
+      allow read: if signedIn() && request.auth.uid == userId;
+
+      // Owner dashboard can list workers belonging to the same business.
+      allow read: if activeUser()
+        && profile().role == 'owner'
+        && resource.data.businessId == profile().businessId;
+
+      // Secure owner registration bootstrap.
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.role == 'owner'
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.active == true;
+
+      // Owners may set their own businessId after creating their business.
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && resource.data.role == 'owner'
+        && request.resource.data.role == 'owner'
+        && request.resource.data.ownerId == resource.data.ownerId;
+
+      // Worker account creation/deactivation is performed by Cloud Functions
+      // with Admin SDK, not by direct client writes.
+      allow delete: if false;
+    }
+
+    match /businesses/{businessId} {
+      allow create: if activeUser()
+        && profile().role == 'owner'
+        && request.resource.data.ownerId == request.auth.uid;
+
+      allow read: if sameBusiness(businessId);
+
+      allow update, delete: if ownerOf(businessId);
+
+      match /shops/{shopId} {
+        allow read: if assignedToShop(businessId, shopId);
+        allow create, update, delete: if ownerOf(businessId);
+
+        match /shifts/{shiftId} {
+          allow read: if assignedToShop(businessId, shopId);
+
+          allow create: if assignedToShop(businessId, shopId)
+            && request.resource.data.workerId == request.auth.uid
+            && request.resource.data.businessId == businessId
+            && request.resource.data.shopId == shopId;
+
+          allow update: if assignedToShop(businessId, shopId)
+            && (
+              resource.data.workerId == request.auth.uid
+              || profile().role == 'owner'
+              || profile().role == 'manager'
+            );
+
+          allow delete: if ownerOf(businessId);
+        }
+
+        match /stock/{productId} {
+          allow read: if assignedToShop(businessId, shopId);
+          allow create, update: if assignedToShop(businessId, shopId);
+          allow delete: if managerOf(businessId);
+        }
+
+        match /sales/{saleId} {
+          allow read: if assignedToShop(businessId, shopId);
+          allow create: if assignedToShop(businessId, shopId)
+            && request.resource.data.workerId == request.auth.uid;
+          allow update: if managerOf(businessId);
+          allow delete: if ownerOf(businessId);
+        }
+      }
+
+      match /reports/{reportId} {
+        allow read: if ownerOf(businessId) || managerOf(businessId);
+        allow create: if activeUser() && sameBusiness(businessId);
+        allow update, delete: if ownerOf(businessId);
+      }
+
+      match /products/{productId} {
+        allow read: if sameBusiness(businessId);
+        allow create, update: if managerOf(businessId);
+        allow delete: if ownerOf(businessId);
+      }
+
+      match /suppliers/{supplierId} {
+        allow read: if sameBusiness(businessId);
+        allow create, update: if managerOf(businessId);
+        allow delete: if ownerOf(businessId);
+      }
+
+      match /rfqs/{rfqId} {
+        allow read: if sameBusiness(businessId);
+        allow create, update: if managerOf(businessId);
+        allow delete: if ownerOf(businessId);
+      }
+    }
+
+    match /supplier_network/{supplierId} {
+      allow read: if activeUser();
+
+      allow create: if activeUser()
+        && request.resource.data.businessId == profile().businessId;
+
+      allow update, delete: if activeUser()
+        && resource.data.businessId == profile().businessId
+        && (profile().role == 'owner' || profile().role == 'manager');
+    }
+
+    match /rfqs/{rfqId} {
+      allow read: if activeUser();
+
+      allow create: if activeUser()
+        && request.resource.data.businessId == profile().businessId;
+
+      allow update, delete: if activeUser()
+        && resource.data.businessId == profile().businessId
+        && (profile().role == 'owner' || profile().role == 'manager');
+
+      match /quotes/{quoteId} {
+        allow read: if activeUser();
+
+        allow create: if activeUser()
+          && request.resource.data.supplierUserId == request.auth.uid;
+
+        allow update, delete: if activeUser()
+          && resource.data.supplierUserId == request.auth.uid;
+      }
+    }
+  }
+}

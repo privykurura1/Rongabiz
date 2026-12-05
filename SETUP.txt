@@ -1,0 +1,18 @@
+HIREREADY SETUP
+
+Recommended easiest route:
+1. Install Flutter.
+2. Open a terminal in this folder.
+3. Run:
+   flutter create . --platforms=android
+   flutter pub get
+   flutter run
+
+The `flutter create .` command fills any generated Android files that are
+not included in this lightweight source package while keeping lib/ intact.
+
+RevenueCat:
+Run with:
+flutter run --dart-define=REVENUECAT_API_KEY=YOUR_PUBLIC_SDK_KEY
+
+The entitlement ID expected by the source is: pro

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>HireReady Preview</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,Arial;background:#f7f8ff;color:#161b2c}
+.shell{max-width:430px;margin:0 auto;min-height:100vh;padding:22px 18px 40px}
+.top{display:flex;justify-content:space-between;align-items:flex-start}.brand{font-size:27px;font-weight:900}
+.sub{color:#69708a;margin-top:3px}.pill{background:#e9edff;padding:10px 13px;border-radius:18px;font-weight:800}
+.hero{margin-top:24px;padding:24px;border-radius:28px;background:linear-gradient(135deg,#dce4ff,#efe4ff)}
+.hero h1{font-size:27px;line-height:1.05;margin:14px 0 10px}.hero p{line-height:1.5}
+button{border:0;background:#3559e0;color:white;padding:13px 16px;border-radius:16px;font-weight:800;cursor:pointer}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.card{background:white;border:1px solid #eaecf5;border-radius:22px;padding:17px}
+.stat{font-size:25px;font-weight:900;margin-top:12px}.section{display:flex;justify-content:space-between;align-items:center;margin:25px 0 10px}.section h2{font-size:20px;margin:0}
+.role{display:flex;gap:13px;align-items:center;margin-bottom:11px}.avatar{width:44px;height:44px;border-radius:50%;background:#e8ecff;display:grid;place-items:center;font-weight:900}.grow{flex:1}.role h3{margin:0 0 4px;font-size:16px}.role small{color:#69708a}.arrow{font-weight:900}
+.modal{display:none;position:fixed;inset:0;background:#0007;padding:24px;align-items:end;justify-content:center}.modal.show{display:flex}.sheet{max-width:430px;width:100%;background:white;border-radius:28px;padding:22px}.q{font-size:22px;font-weight:900;margin:14px 0}textarea{width:100%;min-height:140px;border:1px solid #d9dceb;border-radius:16px;padding:13px;font:inherit}.sheet button{width:100%;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="top"><div><div class="brand">HireReady</div><div class="sub">Practice before the opportunity is real.</div></div><div class="pill">Upgrade</div></div>
+  <div class="hero"><div style="font-size:30px">✨</div><h1>Your next interview starts here.</h1><p>Choose a role, answer a realistic question, and get structured feedback you can act on immediately.</p><button onclick="openPractice()">Start practice</button></div>
+  <div class="stats"><div class="card">⚡<div class="stat" id="sessions">0</div><div class="sub">Sessions</div></div><div class="card">📈<div class="stat" id="score">—</div><div class="sub">Avg. score</div></div></div>
+  <div class="section"><h2>Practice by role</h2><span class="sub">Progress</span></div>
+  <div id="roles"></div>
+  <div class="card role"><div class="avatar">💬</div><div class="grow"><h3>Workplace conversation lab</h3><small>Raises, feedback, conflict, boundaries and saying no.</small></div><div class="pill" style="padding:6px 10px">PRO</div></div>
+</div>
+<div id="modal" class="modal" onclick="if(event.target===this)closePractice()">
+  <div class="sheet"><div class="sub" id="roleName">Software Developer</div><div class="q" id="question"></div><textarea id="answer" placeholder="Type the answer you would give in the real interview..."></textarea><button onclick="evaluateAnswer()">Get feedback</button><div id="feedback" style="margin-top:15px"></div></div>
+</div>
+<script>
+const data=[
+ ['Software Developer','Projects, debugging, teamwork & product thinking','Tell me about a software project you are proud of and the problem it solved.'],
+ ['IT Support','Troubleshooting, users, networks & reliability','A user says their computer cannot connect to the internet. What do you do first?'],
+ ['Graduate Trainee','Potential, learning speed, communication & initiative','Why should we choose you for this graduate trainee role?'],
+ ['Sales & Business Development','Customer problems, persuasion & follow-up','How would you approach a potential customer who has never heard of our company?']
+]; let current=0,sessions=0,total=0;
+document.getElementById('roles').innerHTML=data.map((r,i)=>`<div class="card role" onclick="openPractice(${i})"><div class="avatar">${r[0][0]}</div><div class="grow"><h3>${r[0]}</h3><small>${r[1]}</small></div><div class="arrow">›</div></div>`).join('');
+function openPractice(i=0){current=i;document.getElementById('roleName').textContent=data[i][0];document.getElementById('question').textContent=data[i][2];document.getElementById('feedback').innerHTML='';document.getElementById('modal').classList.add('show')}
+function closePractice(){document.getElementById('modal').classList.remove('show')}
+function evaluateAnswer(){let a=document.getElementById('answer').value.trim();if(a.length<20){document.getElementById('feedback').innerHTML='<b>Add a little more detail first.</b>';return}let s=Math.min(94,55+Math.floor(a.split(/\s+/).length/4));sessions++;total+=s;document.getElementById('sessions').textContent=sessions;document.getElementById('score').textContent=Math.round(total/sessions);document.getElementById('feedback').innerHTML=`<div class="card"><b>Score: ${s}/100</b><p>Good foundation. Add a specific example, the action you personally took, and a measurable result.</p></div>`}
+</script>
+</body>
+</html>
